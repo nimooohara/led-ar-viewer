@@ -1,0 +1,31 @@
+{
+  "dataUpdated": "2026-10",
+  "source": "社内資料「LED_COB_3モデル比較提案_NIMO_v8_1.pptx」（2026年10月）。資料内の出典はナイスモバイル公式サイト・製品仕様書。",
+  "note": "表示面（黒い発光部）と外枠（ベゼル・下部バー）の内訳は未確認。外形寸法のみ。",
+  "models": [
+    {
+      "id": "lite162",
+      "name": "LED V3 Lite 162型",
+      "code": "MH-LP162V12C",
+      "widthMm": 3612,
+      "heightMm": 2037,
+      "depthMm": 31
+    },
+    {
+      "id": "lite135",
+      "name": "LED V3 Lite 135型",
+      "code": "MH-LP135V07C",
+      "widthMm": 3012,
+      "heightMm": 1699.5,
+      "depthMm": 31
+    },
+    {
+      "id": "v3-162",
+      "name": "All in One LED V3 162型",
+      "code": "MH-LX162V15C",
+      "widthMm": 3631,
+      "heightMm": 2150,
+      "depthMm": 31
+    }
+  ]
+}
