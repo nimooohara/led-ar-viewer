@@ -46,7 +46,7 @@ export const CONFIG = {
   record: {
     jpegQuality: 0.92,
     maxCanvasPixels: 16_000_000, // iOS Safari のcanvas上限（約16.7M）に収める
-    bandRatio: 0.16, // 写真の幅に対する記録欄の高さの比
+    bandRatio: 0.2, // 写真の幅に対する記録欄の高さの比
     notice: '目安表示（実際の設置位置・寸法は現地確認のこと）',
     fileNamePrefix: 'LED設置イメージ',
   },

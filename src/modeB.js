@@ -283,7 +283,7 @@ export function mountModeB(root) {
     }
 
     // 距離の計測
-    if (st.measure.length) {
+    if (st.measure.length && st.tool === 'measure') {
       ctx.save();
       ctx.strokeStyle = '#ffeb3b';
       ctx.fillStyle = '#ffeb3b';
@@ -352,9 +352,16 @@ export function mountModeB(root) {
     };
   }
 
-  function nearest(list, p) {
+  // 近くの点をつかむ。隣の点との距離の半分までに絞る（目印が小さく写っていても隣の角をつかまない）。
+  function nearest(list, p, maxCssPx = CONFIG.view.grabRadiusPx) {
     let best = -1;
-    let bd = (CONFIG.view.grabRadiusPx * p.k) / st.pscale;
+    let limit = (maxCssPx * p.k) / st.pscale;
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        limit = Math.min(limit, Math.hypot(list[i][0] - list[j][0], list[i][1] - list[j][1]) / 2);
+      }
+    }
+    let bd = limit;
     list.forEach(([x, y], i) => {
       const d = Math.hypot(x - p.sx, y - p.sy);
       if (d <= bd) { bd = d; best = i; }
@@ -397,7 +404,8 @@ export function mountModeB(root) {
     canvas.setPointerCapture(e.pointerId);
     const p = eventPoints(e);
     if (st.tool === 'corners') {
-      let i = nearest(st.corners, p);
+      // 4つ揃うまでは、ほぼ真上を押したときだけ既存の角をつかむ（それ以外は次の角を追加）
+      let i = nearest(st.corners, p, st.corners.length < 4 ? CONFIG.view.grabRadiusPx / 3 : undefined);
       if (i < 0 && st.corners.length < 4) { st.corners.push([p.sx, p.sy]); i = st.corners.length - 1; }
       if (i < 0) return;
       st.corners[i] = [p.sx, p.sy];

@@ -38,7 +38,7 @@ export function renderRecordCanvas({ source, hWall2Img, led, mode, model, instal
   g.lineWidth = Math.max(2, bandH * 0.025);
   g.strokeRect(g.lineWidth / 2, H + g.lineWidth / 2, W - g.lineWidth, bandH - g.lineWidth);
 
-  const fs = bandH / 7.2;
+  const fs = bandH / 8;
   g.font = `bold ${fs}px ${FONT}`;
   g.fillStyle = '#fff';
   g.textBaseline = 'middle';
@@ -56,13 +56,12 @@ export function renderRecordCanvas({ source, hWall2Img, led, mode, model, instal
   ];
   const x1 = bandH * 0.22;
   const x2 = W * 0.56;
-  const y0 = H + bandH * 0.15;
-  const lh = (bandH * 0.62) / 3;
-  left.forEach((t, i) => g.fillText(t, x1, y0 + lh * i + fs / 2, W * 0.52 - x1));
-  right.forEach((t, i) => t && g.fillText(t, x2, y0 + lh * i + fs / 2, W - x2 - x1));
-  g.font = `${fs * 0.9}px ${FONT}`;
+  const rowY = (i) => H + bandH * (0.13 + 0.185 * i); // 行の中心。0〜3：項目、4：注記
+  left.forEach((t, i) => g.fillText(t, x1, rowY(i), W * 0.52 - x1));
+  right.forEach((t, i) => t && g.fillText(t, x2, rowY(i), W - x2 - x1));
+  g.font = `${fs * 0.95}px ${FONT}`;
   g.fillStyle = '#ffd166';
-  g.fillText(CONFIG.record.notice, x1, H + bandH - bandH * 0.12, W - x1 * 2);
+  g.fillText(CONFIG.record.notice, x1, rowY(4), W - x1 * 2);
   return c;
 }
 
