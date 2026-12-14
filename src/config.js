@@ -7,16 +7,11 @@ export const CONFIG = {
   // 設置高さ：床から外形の下端まで（mm）。仮の値。
   defaultInstallHeightMm: 800,
 
-  // 目印（実寸 mm。幅×高さ。縦置きのときの値）
+  // 目印（A4/A3）の実寸は、A4方式を画面から外したので使っていない（v3 F-28）。将来戻すとき用に残す。
   markers: {
     A4: { label: 'A4', widthMm: 210, heightMm: 297 },
     A3: { label: 'A3', widthMm: 297, heightMm: 420 },
   },
-  defaultMarker: 'A4',
-  defaultMarkerOrientation: 'portrait', // 'portrait' | 'landscape'
-
-  // 方式B：目印の下端の床からの高さ（mm）。仮の値。
-  defaultMarkerBottomHeightMm: 1000,
 
   // 方式A：検証用の板
   panelA: {
@@ -27,7 +22,6 @@ export const CONFIG = {
     footLengthMm: 400, // 脚の足の長さ（前後）
     footThicknessMm: 20,
     displayInsetMm: 0.5, // 表示面を板の前に出す量
-    blackboard: { widthMm: 600, heightMm: 400, gapMm: 150, heightFromFloorMm: 800 },
   },
 
   // 見本画像（コードで描く）
@@ -46,8 +40,19 @@ export const CONFIG = {
   record: {
     jpegQuality: 0.92,
     maxCanvasPixels: 16_000_000, // iOS Safari のcanvas上限（約16.7M）に収める
-    bandRatio: 0.2, // 写真の幅に対する記録欄の高さの比
-    notice: '目安表示（実際の設置位置・寸法は現地確認のこと）',
     fileNamePrefix: 'LED設置イメージ',
+  },
+
+  // 表題欄（方式A・B共通）
+  titleblock: {
+    heading: 'LED設置イメージ（目安）',
+    notice: '目安表示です。実際の設置寸法は現地調査で確認してください',
+  },
+
+  // 方式B：付箋2枚の基準
+  sticky: {
+    defaultDistanceMm: 3000, // 付箋の間の距離（仮。Q15）
+    defaultHeightMm: 1000, // 付箋（×印）の床からの高さ（仮。Q15）
+    nudgeStepMm: 50,
   },
 };

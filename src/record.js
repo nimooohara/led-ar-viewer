@@ -1,68 +1,55 @@
 import { CONFIG } from './config.js';
 import { drawLed } from './composite.js';
 import { fmt } from './sampleImage.js';
+import { layoutFor, renderTitled, todayText } from './titleblock.js';
 
-const FONT = "'Hiragino Sans','Yu Gothic UI','Meiryo',sans-serif";
+function pad2(n) { return String(n).padStart(2, '0'); }
 
-export function pad2(n) { return String(n).padStart(2, '0'); }
+/** 写真部分のサイズを決める。元の解像度を保ち、iOSのcanvas上限を超えるときだけ縮小する（N-10）。 */
+export function fitPhotoSize(srcW, srcH) {
+  let s = 1;
+  for (let i = 0; i < 20; i++) {
+    const w = Math.round(srcW * s);
+    const h = Math.round(srcH * s);
+    const L = layoutFor(w, h);
+    if (w * (h + L.top + L.bottom) <= CONFIG.record.maxCanvasPixels) {
+      return { w, h, scale: s };
+    }
+    s *= 0.95;
+  }
+  return { w: Math.round(srcW * s), h: Math.round(srcH * s), scale: s };
+}
 
-export function formatDateTime(d) {
-  return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+export function infoFor(model, installHeightMm, heightText) {
+  return {
+    modelName: model.name,
+    sizeText: `外形 W${fmt(model.widthMm)} × H${fmt(model.heightMm)} mm`,
+    heightText: heightText ?? `${fmt(installHeightMm)} mm（床から外形下端）`,
+  };
 }
 
 /**
- * 記録写真（写真＋LED＋記録欄の帯）を1枚のcanvasに描く。
- * 写真の解像度は保つが、iOSのcanvas上限を超える場合だけ縮小する（N-10）。
+ * 表題欄つきの記録写真を作る。
+ *   overlay が null のときは、LEDを描かない（方式A：Quick Lookで撮った写真）。
+ *   overlay = { hWall2Img, led, mode }
  */
-export function renderRecordCanvas({ source, hWall2Img, led, mode, model, installHeightMm, siteName, author, dataUpdated = '', now = new Date() }) {
-  const srcW = source.width;
-  const srcH = source.height;
-  const bandRatio = CONFIG.record.bandRatio;
-  const total = srcW * (srcH + srcW * bandRatio);
-  const s = Math.min(1, Math.sqrt(CONFIG.record.maxCanvasPixels / total));
-  const W = Math.round(srcW * s);
-  const H = Math.round(srcH * s);
-  const bandH = Math.round(W * bandRatio);
-
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H + bandH;
-  const g = c.getContext('2d');
-  g.drawImage(source, 0, 0, W, H);
-  drawLed(g, hWall2Img, led, s, mode, model);
-
-  // 記録欄（工事写真の黒板のような帯）
-  g.fillStyle = '#12351f';
-  g.fillRect(0, H, W, bandH);
-  g.strokeStyle = '#d8c9a3';
-  g.lineWidth = Math.max(2, bandH * 0.025);
-  g.strokeRect(g.lineWidth / 2, H + g.lineWidth / 2, W - g.lineWidth, bandH - g.lineWidth);
-
-  const fs = bandH / 8;
-  g.font = `bold ${fs}px ${FONT}`;
-  g.fillStyle = '#fff';
-  g.textBaseline = 'middle';
-  const left = [
-    `${model.name}`,
-    `外形 W${fmt(model.widthMm)} × H${fmt(model.heightMm)} mm`,
-    `設置高さ ${fmt(installHeightMm)} mm（床から下端）`,
-    `現場：${siteName || '—'}`,
-  ];
-  const right = [
-    `記録日時 ${formatDateTime(now)}`,
-    `撮影者：${author || '—'}`,
-    `寸法データ更新 ${dataUpdated}`,
-    '',
-  ];
-  const x1 = bandH * 0.22;
-  const x2 = W * 0.56;
-  const rowY = (i) => H + bandH * (0.13 + 0.185 * i); // 行の中心。0〜3：項目、4：注記
-  left.forEach((t, i) => g.fillText(t, x1, rowY(i), W * 0.52 - x1));
-  right.forEach((t, i) => t && g.fillText(t, x2, rowY(i), W - x2 - x1));
-  g.font = `${fs * 0.95}px ${FONT}`;
-  g.fillStyle = '#ffd166';
-  g.fillText(CONFIG.record.notice, x1, rowY(4), W - x1 * 2);
-  return c;
+export function renderRecordCanvas({ source, overlay, model, installHeightMm, heightText }) {
+  const { w, h, scale } = fitPhotoSize(source.width, source.height);
+  return renderTitled({
+    photoW: w,
+    photoH: h,
+    info: infoFor(model, installHeightMm, heightText),
+    drawPhoto: (g, offsetY) => {
+      // LEDは写真だけのcanvasに描いてから帯の間に置く（はみ出しと座標のずれを防ぐ）
+      const pc = document.createElement('canvas');
+      pc.width = w;
+      pc.height = h;
+      const pg = pc.getContext('2d');
+      pg.drawImage(source, 0, 0, w, h);
+      if (overlay) drawLed(pg, overlay.hWall2Img, overlay.led, scale, overlay.mode, model);
+      g.drawImage(pc, 0, offsetY);
+    },
+  });
 }
 
 export function canvasToJpegBlob(canvas) {
@@ -71,10 +58,12 @@ export function canvasToJpegBlob(canvas) {
   });
 }
 
-export function recordFileName(model, now = new Date()) {
+export function recordFileName(model, now = new Date(), tag = '') {
   const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}`;
-  return `${CONFIG.record.fileNamePrefix}_${model.code}_${stamp}.jpg`;
+  return `${CONFIG.record.fileNamePrefix}${tag}_${model.code}_${stamp}.jpg`;
 }
+
+export { todayText };
 
 /** 共有シート（使えなければダウンロード）。ボタンのタップの中で呼ぶこと。 */
 export async function shareFile(blob, fileName) {
@@ -85,7 +74,6 @@ export async function shareFile(blob, fileName) {
       return 'shared';
     } catch (e) {
       if (e && e.name === 'AbortError') return 'cancelled';
-      // それ以外（権限切れなど）はダウンロードに切り替える
     }
   }
   downloadFile(blob, fileName);
@@ -101,4 +89,45 @@ export function downloadFile(blob, fileName) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/**
+ * 記録写真のプレビュー部品（方式A・B共通）。container に作り、make(canvasPromiseFn) で生成する。
+ */
+export function mountRecordPreview(container, onMessage) {
+  container.innerHTML = `
+    <div class="preview hidden">
+      <img alt="記録写真のプレビュー" />
+      <p class="sub"></p>
+      <div class="row">
+        <button class="btn primary" data-a="share">共有・保存</button>
+        <button class="btn" data-a="dl">ダウンロード</button>
+      </div>
+    </div>`;
+  const box = container.querySelector('.preview');
+  const img = box.querySelector('img');
+  const info = box.querySelector('.sub');
+  let blob = null;
+  let name = '';
+  let url = null;
+  box.querySelector('[data-a=share]').addEventListener('click', async () => {
+    if (!blob) return;
+    const r = await shareFile(blob, name);
+    if (r === 'downloaded') onMessage?.('共有シートが使えないため、ダウンロードしました。');
+  });
+  box.querySelector('[data-a=dl]').addEventListener('click', () => blob && downloadFile(blob, name));
+  return {
+    async show(canvas, fileName, srcW) {
+      blob = await canvasToJpegBlob(canvas);
+      name = fileName;
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(blob);
+      img.src = url;
+      const shrunk = canvas.width !== srcW;
+      info.textContent = `${name}（${canvas.width}×${canvas.height}px、${(blob.size / 1048576).toFixed(1)}MB）${shrunk ? '※端末の上限のため元の写真より縮小しています' : '／元の写真の解像度のまま'}`;
+      box.classList.remove('hidden');
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    },
+    dispose() { if (url) URL.revokeObjectURL(url); },
+  };
 }

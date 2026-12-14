@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js';
+﻿import { CONFIG } from './config.js';
 
 const FONT = "'Hiragino Sans','Yu Gothic UI','Meiryo',sans-serif";
 
@@ -52,29 +52,4 @@ export function drawSampleImage(model) {
 
 export function fmt(n) {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
-}
-
-/** 「黒板」の板（A5）の絵。機種・寸法・設置高さ・日付。 */
-export function drawBlackboard(model, installHeightMm) {
-  const c = document.createElement('canvas');
-  c.width = 1200;
-  c.height = 800;
-  const g = c.getContext('2d');
-  g.fillStyle = '#12351f';
-  g.fillRect(0, 0, c.width, c.height);
-  g.strokeStyle = '#d8c9a3';
-  g.lineWidth = 24;
-  g.strokeRect(12, 12, c.width - 24, c.height - 24);
-  g.fillStyle = '#fff';
-  g.font = `bold 64px ${FONT}`;
-  const d = new Date();
-  const date = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
-  const lines = [
-    model.name,
-    `W ${fmt(model.widthMm)} × H ${fmt(model.heightMm)} mm`,
-    `設置高さ ${fmt(installHeightMm)} mm`,
-    `${date}  目安表示`,
-  ];
-  lines.forEach((t, i) => g.fillText(t, 60, 140 + i * 160));
-  return c;
 }

@@ -93,6 +93,45 @@ export function isConvexQuad(pts) {
   return true;
 }
 
+/**
+ * 4点を、タップした順番に関係なく [左下, 右下, 右上, 左上] に並べ直す（写真上の見た目で判断）。
+ * 写真が大きく回転していない（約45°以内）前提。
+ */
+export function orderCorners(pts) {
+  if (!Array.isArray(pts) || pts.length !== 4) throw new Error('角は4点必要です');
+  const cx = pts.reduce((s, p) => s + p[0], 0) / 4;
+  const cy = pts.reduce((s, p) => s + p[1], 0) / 4;
+  // 画面上で時計回りになる並び（y が下向きなので、角度が増える向き）
+  const cw = [...pts].sort((a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx));
+  // 左下 = 画面上で一番「下で左」の点
+  let bl = 0;
+  cw.forEach((p, i) => { if (p[1] - p[0] > cw[bl][1] - cw[bl][0]) bl = i; });
+  // 時計回りは 左下→左上→右上→右下。逆回りにたどると 左下→右下→右上→左上
+  return [0, 1, 2, 3].map((k) => cw[(bl - k + 4) % 4]);
+}
+
+/**
+ * 写真上の2点（基準点）と、その実測距離(mm)から、壁→写真 の相似変換（3x3）を作る。
+ *  - 2点のうち画面で左にある方を壁の原点とし、2点を結ぶ線を壁の水平線とする。
+ *  - 壁の座標：原点から右向きが x、それに直角で上向きが y（mm）。
+ *  - 2点が同じ位置、または距離が0以下なら null。
+ *  戻り値: { h, left, right, pxPerMm }
+ */
+export function similarityFromTwoPoints(p, q, distanceMm) {
+  if (!(distanceMm > 0)) return null;
+  const [a, b] = p[0] <= q[0] ? [p, q] : [q, p];
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-9) return null;
+  const s = len / distanceMm; // px/mm
+  const ux = dx / len;
+  const uy = dy / len;
+  // 壁の上向き（写真では、2点を結ぶ線を右に倒したときの上）= (uy, -ux)
+  const h = [s * ux, s * uy, a[0], s * uy, -s * ux, a[1], 0, 0, 1];
+  return { h, left: a, right: b, pxPerMm: s };
+}
+
 /** 目印の実寸から、壁座標の4角（左下→右下→右上→左上）を作る。単位 mm。 */
 export function markerWallCorners(widthMm, heightMm) {
   return [
@@ -105,6 +144,8 @@ export function markerWallCorners(widthMm, heightMm) {
 
 /** 写真上の4角（左下→右下→右上→左上、px）から、壁→写真の変換を作る。 */
 export function wallToImageFromMarker(imageCorners, widthMm, heightMm) {
-  if (!isConvexQuad(imageCorners)) return null;
-  return computeHomography(markerWallCorners(widthMm, heightMm), imageCorners);
+  // タップの順番に関係なく並べ直す（F-28）。それでも凸でなければ null。
+  const ordered = orderCorners(imageCorners);
+  if (!isConvexQuad(ordered)) return null;
+  return computeHomography(markerWallCorners(widthMm, heightMm), ordered);
 }

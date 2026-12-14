@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { CONFIG } from './config.js';
-import { drawSampleImage, drawBlackboard } from './sampleImage.js';
+import { drawSampleImage } from './sampleImage.js';
+import { USDZExporter } from 'three/examples/jsm/exporters/USDZExporter.js';
 
 const MM = 0.001; // 3Dモデルの単位はメートル（F-21）
 
@@ -32,7 +33,7 @@ function texturedPlane(wM, hM, canvas) {
  *  placement 'stand': 原点＝床。板の水平中央が x=0、板の下端が y=設置高さ。前面は +Z。細い脚つき。
  *  placement 'wall' : 原点＝板の中心。背面が z=0（壁に付く面）、前面は +Z。脚なし。
  */
-export function buildPanel({ model, installHeightMm, placement, blackboard }) {
+export function buildPanel({ model, installHeightMm, placement }) {
   const P = CONFIG.panelA;
   const W = model.widthMm * MM;
   const H = model.heightMm * MM;
@@ -67,24 +68,20 @@ export function buildPanel({ model, installHeightMm, placement, blackboard }) {
     root.add(panel);
   }
 
-  if (blackboard) {
-    const B = P.blackboard;
-    const bw = B.widthMm * MM;
-    const bh = B.heightMm * MM;
-    const plate = texturedPlane(bw, bh, drawBlackboard(model, installHeightMm));
-    const x = W / 2 + B.gapMm * MM + bw / 2;
-    if (placement === 'stand') {
-      const y = B.heightFromFloorMm * MM + bh / 2;
-      plate.position.set(x, y, 0.02);
-      const pole = box(P.legThicknessMm * MM, B.heightFromFloorMm * MM, P.legThicknessMm * MM, P.legColor);
-      pole.position.set(x, (B.heightFromFloorMm * MM) / 2, 0);
-      root.add(pole);
-    } else {
-      plate.position.set(x, -H / 2 + bh / 2, 0.02);
-    }
-    root.add(plate);
-  }
   return root;
+}
+
+/**
+ * シーンを .usdz にして Blob で返す（Quick Look 用。model-viewer が自動で作るものと同じ設定）。
+ * 壁掛けは、model-viewer と同じく anchoring を入れない。
+ */
+export async function exportUsdz(object, placement) {
+  const exportGroup = new THREE.Group();
+  exportGroup.add(object.clone(true));
+  exportGroup.updateWorldMatrix(false, true);
+  const opts = placement === 'wall' ? { includeAnchoringProperties: false } : {};
+  const buf = await new USDZExporter().parseAsync(exportGroup, { ...opts, maxTextureSize: Infinity });
+  return new Blob([buf], { type: 'model/vnd.usdz+zip' });
 }
 
 /** シーンを .glb にして Blob で返す（model-viewer の src に渡す）。 */

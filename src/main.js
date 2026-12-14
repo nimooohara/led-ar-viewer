@@ -8,8 +8,8 @@ function home() {
     <p class="sub">2つの方式を同じ条件で試して、どちらが現場に合うか比べるためのページです。</p>
     <button class="btn big" id="go-a">方式A：AR Quick Look
       <small>iPhoneのカメラ越しに、原寸のLEDを床や壁に置く</small></button>
-    <button class="btn big" id="go-b">方式B：マーカー写真
-      <small>壁に貼ったA4用紙を写した写真に、LEDを原寸で重ねて記録写真にする</small></button>
+    <button class="btn big" id="go-b">方式B：付箋2枚で合わせる写真
+      <small>壁に貼った付箋2枚と実測距離から縮尺を決め、写真にLEDを原寸で重ねて記録写真にする</small></button>
     <p class="sub">写真・カメラ映像・入力した文字は、この端末の中だけで処理し、どこにも送信しません。</p>`;
   app.querySelector('#go-a').addEventListener('click', () => open('A'));
   app.querySelector('#go-b').addEventListener('click', () => open('B'));

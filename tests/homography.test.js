@@ -7,6 +7,8 @@ import {
   isConvexQuad,
   markerWallCorners,
   wallToImageFromMarker,
+  orderCorners,
+  similarityFromTwoPoints,
 } from '../src/homography.js';
 
 // 「正解」の射影変換（壁mm → 写真px）。斜めから撮った写真を想像した値。
@@ -88,12 +90,113 @@ describe('目印の角の指定', () => {
     expect(isConvexQuad([[0, 0], [10, 10], [10, 0], [0, 10]])).toBe(false); // 8の字
   });
 
-  it('角を逆順にタップした場合は変換を作らない／正しい順なら作る', () => {
+  it('角をどの順番でタップしても、同じ変換になる（F-28）', () => {
     const wall = markerWallCorners(210, 297);
     const img = wall.map((p) => applyHomography(TRUE_H, p));
     expect(wallToImageFromMarker(img, 210, 297)).not.toBeNull();
-    const crossed = [img[0], img[2], img[1], img[3]];
-    expect(wallToImageFromMarker(crossed, 210, 297)).toBeNull();
+    // 以前は、逆回りにタップすると縦横が入れ替わった。今は並べ直すので、24通りの順番で同じ結果になる。
+    const base = wallToImageFromMarker(img, 210, 297);
+    for (const perm of permutations([0, 1, 2, 3])) {
+      const h = wallToImageFromMarker(perm.map((i) => img[i]), 210, 297);
+      expect(h).not.toBeNull();
+      h.forEach((v, i) => expect(near(v, base[i], 1e-6 * Math.max(1, Math.abs(base[i])))).toBe(true));
+    }
+  });
+});
+
+function permutations(arr) {
+  if (arr.length <= 1) return [arr];
+  return arr.flatMap((x, i) => permutations([...arr.slice(0, i), ...arr.slice(i + 1)]).map((p) => [x, ...p]));
+}
+
+describe('orderCorners（角の並べ直し）', () => {
+  it('24通りの順番で渡しても [左下,右下,右上,左上] に並ぶ', () => {
+    const want = [[100, 400], [300, 410], [310, 200], [90, 190]]; // 写真の上の見た目（y は下向き）
+    for (const perm of permutations([0, 1, 2, 3])) {
+      expect(orderCorners(perm.map((i) => want[i]))).toEqual(want);
+    }
+  });
+  it('4点でなければエラー', () => {
+    expect(() => orderCorners([[0, 0]])).toThrow();
+  });
+});
+
+describe('similarityFromTwoPoints（付箋2枚＋実測距離）', () => {
+  it('回転・縮尺が分かっている2点から、3枚目の付箋までの距離が元に戻る', () => {
+    // 壁の上の3枚の付箋（mm）。左(0,0)、右(3000,0)、3枚目(1500,0)
+    const ang = (7 * Math.PI) / 180; // 写真が7°傾いている
+    const s = 0.4; // px/mm
+    const toImg = ([x, y]) => [
+      500 + s * (Math.cos(ang) * x + Math.sin(ang) * y),
+      900 + s * (Math.sin(ang) * x - Math.cos(ang) * y),
+    ];
+    const A = toImg([0, 0]);
+    const B = toImg([3000, 0]);
+    const C = toImg([1500, 0]);
+    for (const [p, q] of [[A, B], [B, A]]) {
+      // 2点をタップする順番は問わない
+      const sim = similarityFromTwoPoints(p, q, 3000);
+      expect(near(sim.pxPerMm, s, 1e-9)).toBe(true);
+      const inv = invert3x3(sim.h);
+      const c = applyHomography(inv, C);
+      expect(near(c[0], 1500, 1e-6) && near(c[1], 0, 1e-6)).toBe(true);
+      const d = distance(applyHomography(inv, A), applyHomography(inv, C));
+      expect(near(d, 1500, 1e-6)).toBe(true);
+    }
+  });
+  it('壁の上向きが画面の上になる（y が増えると写真では上へ）', () => {
+    const sim = similarityFromTwoPoints([100, 500], [400, 500], 3000);
+    const o = applyHomography(sim.h, [0, 0]);
+    const up = applyHomography(sim.h, [0, 1000]);
+    expect(up[1]).toBeLessThan(o[1]);
+    const right = applyHomography(sim.h, [1000, 0]);
+    expect(right[0]).toBeGreaterThan(o[0]);
+  });
+  it('同じ点・距離0は null', () => {
+    expect(similarityFromTwoPoints([1, 1], [1, 1], 3000)).toBeNull();
+    expect(similarityFromTwoPoints([1, 1], [5, 1], 0)).toBeNull();
+  });
+});
+
+// 正面から外れて撮ったときの誤差の目安（合成データ。ピンホールカメラ）
+function camera(yawDeg) {
+  const th = (yawDeg * Math.PI) / 180;
+  const D = 4500;
+  const T = [1500, 1300, 0];
+  const C = [T[0] + D * Math.sin(th), T[1], T[2] - D * Math.cos(th)];
+  const f = [-Math.sin(th), 0, Math.cos(th)];
+  const r = [Math.cos(th), 0, Math.sin(th)];
+  const F = 2900;
+  return ([x, y]) => {
+    const P = [x - C[0], y - C[1], 0 - C[2]];
+    const z = P[0] * f[0] + P[2] * f[2];
+    return [2016 + (F * (P[0] * r[0] + P[2] * r[2])) / z, 1512 - (F * P[1]) / z];
+  };
+}
+
+describe('正面から外れて撮ったときの誤差の目安（付箋2枚の相似変換）', () => {
+  it.each([0, 5, 10, 15, 20])('カメラが壁の正面から %d° ずれた場合', (yaw) => {
+    const toImg = camera(yaw);
+    // 付箋：高さ1000mm、横3000mm離す。LED：162型 Lite（3612×2037）、下端800mm、付箋の真ん中に中心を合わせる
+    const A = toImg([0, 1000]);
+    const B = toImg([3000, 1000]);
+    const sim = similarityFromTwoPoints(A, B, 3000);
+    const inv = invert3x3(sim.h);
+    const W = 3612, H = 2037, x0 = 1500 - W / 2, y0 = 800 - 1000; // 壁座標（左の付箋が原点）で、左の付箋を基準にした値
+    // 「正しいLEDの角」を写真に写した位置を、相似変換でLEDの位置として解釈し直したときのずれ（mm）
+    const trueCorners = [[x0, y0], [x0 + W, y0], [x0 + W, y0 + H], [x0, y0 + H]].map(([x, y]) => [x, y + 1000]);
+    let maxErr = 0;
+    for (const c of trueCorners) {
+      const img = toImg(c);
+      const w = applyHomography(inv, img);
+      maxErr = Math.max(maxErr, distance(w, [c[0], c[1] - 1000]));
+    }
+    // 3枚目の付箋（中央）の距離確認の誤差
+    const mid = applyHomography(inv, toImg([1500, 1000]));
+    const midErr = Math.abs(distance(applyHomography(inv, A), mid) - 1500);
+    console.log(`正面から${yaw}°：LEDの角で最大 約${maxErr.toFixed(0)}mm（幅3612mm比 ${((maxErr / W) * 100).toFixed(1)}%）／中央の付箋の距離 ${midErr.toFixed(0)}mmのずれ`);
+    expect(Number.isFinite(maxErr)).toBe(true);
+    if (yaw === 0) expect(maxErr).toBeLessThan(1);
   });
 });
 
