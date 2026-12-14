@@ -113,11 +113,19 @@ export function mountModeA(root) {
   root.querySelector('#a-board').addEventListener('change', (e) => { state.blackboard = e.target.checked; rebuild(); });
 
   const arState = root.querySelector('#a-ar-state');
-  viewer.addEventListener('load', () => {
+  // ARの可否は読み込み後に非同期で決まるので、少し待って何度か判定し直す。診断情報も表示する（読み取りのみ・送信なし）。
+  const diag = document.createElement('p');
+  diag.className = 'sub';
+  arState.after(diag);
+  const check = () => {
+    const quickLook = (() => { try { return document.createElement('a').relList.supports('ar'); } catch { return 'n/a'; } })();
     arState.textContent = viewer.canActivateAR
       ? 'この端末ではARで表示できます。'
-      : 'この端末・この接続ではARを開けません（iPhone／iPadで、HTTPSの公開URLを開くと使えます）。3Dプレビューのみ表示します。';
-  });
+      : 'この端末・この接続ではARを開けません（判定中の場合は数秒後に更新されます）。3Dプレビューのみ表示します。';
+    diag.textContent = `診断：canActivateAR=${viewer.canActivateAR} / QuickLook(rel=ar)=${quickLook} / HTTPS=${location.protocol === 'https:'} / ${navigator.userAgent}`;
+  };
+  viewer.addEventListener('load', () => { check(); setTimeout(check, 1500); setTimeout(check, 4000); });
+  viewer.addEventListener('ar-status', check);
   viewer.addEventListener('error', (e) => { arState.textContent = `3Dモデルの読み込みに失敗しました：${e.detail?.sourceError?.message ?? ''}`; });
 
   rebuild();
