@@ -49,6 +49,17 @@ export const CONFIG = {
     notice: '目安表示です。実際の設置寸法は現地調査で確認してください',
   },
 
+  // 方式B：遠近補正（v4 D5）
+  perspective: {
+    defaultVertMm: 500, // 3枚目の付箋：左の付箋の真上の距離（推奨）
+    maxHGuides: 2,
+    maxVGuides: 3,
+    minGuidePx: 40, // これより短い線は消す（元の写真のpx）
+  },
+
+  // 余白チェック（v4 D6）。これより小さい余白は警告（仮。Q18）
+  clearance: { warnMm: 100 },
+
   // 方式B：付箋2枚の基準
   sticky: {
     defaultDistanceMm: 3000, // 付箋の間の距離（仮。Q15）

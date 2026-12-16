@@ -65,13 +65,12 @@ export function mountTitleForm(container) {
 export const MIN_TEXT_RATIO = 0.025;
 
 /** 写真の大きさから、帯の高さを決める（描かずに寸法だけ必要なとき用）。 */
-export function layoutFor(photoW, photoH) {
+export function layoutFor(photoW, photoH, rows = 5) {
   const short = Math.min(photoW, photoH);
   const fs = Math.max(short * MIN_TEXT_RATIO, 14);
   const pad = fs * 0.5;
   const topFs = fs * 1.25;
   const top = Math.round(pad + topFs * 1.25 + fs * 1.2 + pad);
-  const rows = 5;
   const rowH = fs * 1.6;
   const bottom = Math.round(rowH * rows);
   return { fs, topFs, pad, rowH, top, bottom };
@@ -83,8 +82,12 @@ export function layoutFor(photoW, photoH) {
  *   drawPhoto(ctx, offsetY) : 写真とLEDを描く（offsetY は上の帯の高さ）
  *   info : { modelName, sizeText, heightText }
  */
+export function rowCountFor(info) {
+  return 5 + (info.clearance ? 1 : 0);
+}
+
 export function renderTitled({ photoW, photoH, drawPhoto, info, fields = titleState }) {
-  const L = layoutFor(photoW, photoH);
+  const L = layoutFor(photoW, photoH, rowCountFor(info));
   const c = document.createElement('canvas');
   c.width = photoW;
   c.height = L.top + photoH + L.bottom;
@@ -114,11 +117,13 @@ export function renderTitled({ photoW, photoH, drawPhoto, info, fields = titleSt
 
   const v = (s) => (s && String(s).trim()) || '—';
   const half = photoW / 2;
+  const noteCell = [fields.note, ...(info.flags ?? [])].filter((s) => s && String(s).trim()).join('　／　');
   const rows = [
     [['案件名', v(fields.project)], ['販売店名', v(fields.dealer)]],
     [['担当', v(fields.person)], ['日付', v(fields.date)]],
     [['機種・外形寸法', `${info.modelName}　${info.sizeText}`]],
-    [['設置高さ', info.heightText], ['備考', v(fields.note)]],
+    [['設置高さ', info.heightText], ['備考', v(noteCell)]],
+    ...(info.clearance ? [[['余白（実測）', info.clearance]]] : []),
     [['注記', CONFIG.titleblock.notice]],
   ];
   g.font = `${L.fs}px ${FONT}`;

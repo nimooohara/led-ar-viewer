@@ -75,12 +75,12 @@ export function buildPanel({ model, installHeightMm, placement }) {
  * シーンを .usdz にして Blob で返す（Quick Look 用。model-viewer が自動で作るものと同じ設定）。
  * 壁掛けは、model-viewer と同じく anchoring を入れない。
  */
-export async function exportUsdz(object, placement) {
+export async function exportUsdz(object, placement, maxTextureSize = Infinity) {
   const exportGroup = new THREE.Group();
   exportGroup.add(object.clone(true));
   exportGroup.updateWorldMatrix(false, true);
   const opts = placement === 'wall' ? { includeAnchoringProperties: false } : {};
-  const buf = await new USDZExporter().parseAsync(exportGroup, { ...opts, maxTextureSize: Infinity });
+  const buf = await new USDZExporter().parseAsync(exportGroup, { ...opts, maxTextureSize });
   return new Blob([buf], { type: 'model/vnd.usdz+zip' });
 }
 

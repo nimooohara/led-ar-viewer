@@ -6,6 +6,7 @@ import { fmt } from './sampleImage.js';
 import { hostUsdz, registerUsdzHost } from './usdzHost.js';
 import { mountRecordPreview, recordFileName, renderRecordCanvas } from './record.js';
 import { mountTitleForm } from './titleblock.js';
+import { clearanceText, mountClearance } from './clearance.js';
 
 /** 方式A：model-viewer ＋ AR Quick Look */
 export function mountModeA(root) {
@@ -14,6 +15,7 @@ export function mountModeA(root) {
     placement: 'stand',
     installHeightMm: CONFIG.defaultInstallHeightMm,
     usdz: 'own', // 'own'：自前のURLで渡す／'auto'：model-viewer標準（blob）
+    fix: 'fixed', // 'fixed'：拡大縮小を止める（通常）／'auto'：止めない（撮影ボタンの切り分け用）
   };
   let currentUrl = null;
   let seq = 0;
@@ -44,6 +46,13 @@ export function mountModeA(root) {
           <button data-v="auto">標準</button>
         </div>
       </div>
+      <div class="row">
+        <span class="sub">大きさの固定（切り分け用）：</span>
+        <div class="seg" id="a-fix">
+          <button data-v="fixed" class="on">固定する（通常）</button>
+          <button data-v="auto">固定しない（確認用）</button>
+        </div>
+      </div>
       <div class="specs" id="a-specs"></div>
       <p class="warn" id="a-warn"></p>
     </div>
@@ -55,18 +64,39 @@ export function mountModeA(root) {
       </model-viewer>
     </div>
     <p class="sub" id="a-ar-state"></p>
-    <div class="card sub">
-      <b>見方</b>：「ARで見る」を押すと、iPhoneでは Apple 標準の Quick Look が開きます（<b>Safariアプリで</b>、HTTPS の公開ページを開いたときだけ動きます。他のアプリの中のブラウザでは動きません）。
-      スタンド置きは、床を映して置いてから壁際まで動かします。壁掛けは壁に向けてタップします。
-      <br />ARが開かないときは、「Quick Lookへの渡し方」を「標準」に切り替えて試してください。
-      <br />A4 動画・A6 Android は Phase 0 では作っていません（検証結果.md に記録）。
+    <div class="card">
+      <h2>置き方（「ARで見る」の前に読む）</h2>
+      <ol class="sub" style="margin:4px 0;padding-left:20px;line-height:1.7">
+        <li>まず、<b>部屋全体（床と壁）をゆっくり映して</b>、場所をiPhoneに覚えさせます。</li>
+        <li><b>壁に近づいてから</b>置きます。</li>
+        <li>置いたら、<b>後ろへ下がって全体を見ます。</b></li>
+      </ol>
+      <p><b>30秒の検算</b></p>
+      <ol class="sub" style="margin:4px 0;padding-left:20px;line-height:1.7">
+        <li>横に一歩動いても、LEDの角と、壁の付箋（または壁の模様）の位置関係が<b>変わらないか</b>見ます。変わるなら、LEDが壁から浮いています（置き直してください）。</li>
+        <li>画面の500mm格子のうち1か所を、<b>メジャーで確かめます。</b></li>
+      </ol>
+      <p class="warn">天井高・壁の余白がぎりぎりのときは、AR・写真ではなく、メジャーかレーザー距離計の<b>実測</b>で判定してください（下の「余白チェック」）。</p>
+      <p class="warn"><b>天井高を見たいときは「スタンド置き」を使います。</b>スタンド置きは、床を基準に、設置高さ（数値）どおりの高さに出ます。壁掛けは高さを指で合わせるので、高さの数値は保証できません。</p>
+      <p class="sub">「ARで見る」は<b>Safariアプリ</b>で、HTTPSの公開ページを開いたときだけ動きます（他のアプリの中のブラウザでは動きません）。開かないときは「Quick Lookへの渡し方」を「標準」に切り替えてください。</p>
     </div>
 
     <div class="card">
+      <h2>撮影ボタンが見当たらないとき</h2>
+      <p class="sub">Quick Lookの画面には、通常、写真（タップ）・動画（長押し）の撮影ボタンがあります。見当たらない場合：</p>
+      <ol class="sub" style="margin:4px 0;padding-left:20px;line-height:1.7">
+        <li><b>画面の撮影（スクリーンショット）</b>を使います。サイドボタンと音量を上げるボタンを同時に押します。写真アプリに保存され、下の「表題欄を付ける」にそのまま使えます。</li>
+        <li>原因を調べるため、同じiPhoneで<a href="https://developer.apple.com/augmented-reality/quick-look/" target="_blank" rel="noopener">Appleの公式見本（AR Quick Look gallery）</a>を開き、そこでは撮影ボタンが出るか教えてください（公式で出て、このページで出なければ、このページ側の原因です）。</li>
+      </ol>
+    </div>
+
+    <div id="a-clear"></div>
+
+    <div class="card">
       <h2>Quick Lookで撮った写真に表題欄を付ける</h2>
-      <p class="sub">Quick Lookのシャッターで撮った写真を選ぶと、上下に表題欄を付けた1枚の画像にします（LEDは写真にすでに写っているので、描き直しません）。</p>
-      <div class="row"><button class="btn" id="a-pick">Quick Lookで撮った写真を選ぶ</button></div>
-      <input type="file" accept="image/*" id="a-file" class="hidden" />
+      <p class="sub">Quick Lookのシャッターで撮った写真や、スクリーンショットを、<b>複数枚まとめて</b>選べます。同じ表題欄を付けた画像にします（LEDは写真にすでに写っているので、描き直しません）。</p>
+      <div class="row"><button class="btn" id="a-pick">写真を選ぶ（複数可）</button></div>
+      <input type="file" accept="image/*" multiple id="a-file" class="hidden" />
       <p class="status hidden" id="a-msg"></p>
       <div id="a-title"></div>
       <div class="row"><button class="btn primary" id="a-make" disabled>表題欄つきの写真を作る</button></div>
@@ -81,9 +111,13 @@ export function mountModeA(root) {
   const msg = $('#a-msg');
   mountTitleForm($('#a-title'));
   const preview = mountRecordPreview($('#a-prevbox'), (t) => say(t));
-  let photo = null;
+  let photos = []; // 選んだ写真のFile（まとめて処理する）
 
   const model = () => modelsData.models.find((m) => m.id === state.modelId);
+  const clear = mountClearance($('#a-clear'), () => ({
+    installHeightMm: state.placement === 'stand' ? state.installHeightMm : null,
+    model: model(),
+  }));
   const heightText = () =>
     state.placement === 'stand'
       ? `${fmt(state.installHeightMm)} mm（床から外形下端）`
@@ -110,6 +144,7 @@ export function mountModeA(root) {
         ? '壁掛けは、板の中心がタップした位置に来る想定です。向き・位置が想定と違えば結果に記録してください。'
         : '';
     heightRow.classList.toggle('hidden', state.placement !== 'stand');
+    clear.refresh();
   }
 
   async function rebuild() {
@@ -129,6 +164,7 @@ export function mountModeA(root) {
     if (my !== seq) return;
     const url = URL.createObjectURL(blob);
     viewer.setAttribute('ar-placement', state.placement === 'wall' ? 'wall' : 'floor');
+    viewer.setAttribute('ar-scale', state.fix);
     if (usdzUrl) viewer.setAttribute('ios-src', usdzUrl);
     else viewer.removeAttribute('ios-src');
     viewer.src = url;
@@ -151,6 +187,7 @@ export function mountModeA(root) {
     );
   bindSeg('#a-place', 'placement');
   bindSeg('#a-usdz', 'usdz');
+  bindSeg('#a-fix', 'fix');
   $('#a-height').addEventListener('input', (e) => {
     const v = Number(e.target.value);
     if (Number.isFinite(v) && v >= 0) { state.installHeightMm = v; renderSpecs(); later(); }
@@ -167,7 +204,7 @@ export function mountModeA(root) {
       ? 'この端末ではARで表示できます。'
       : 'この端末・この接続ではARを開けません（判定中の場合は数秒後に更新されます）。3Dプレビューのみ表示します。';
     const own = viewer.getAttribute('ios-src');
-    diag.textContent = `診断：canActivateAR=${viewer.canActivateAR} / QuickLook(rel=ar)=${quickLook} / HTTPS=${location.protocol === 'https:'} / USDZの渡し方=${own ? '自前URL' : '標準(blob)'}${hostNote ? `（${hostNote}）` : ''} / ${navigator.userAgent}`;
+    diag.textContent = `診断：canActivateAR=${viewer.canActivateAR} / QuickLook(rel=ar)=${quickLook} / HTTPS=${location.protocol === 'https:'} / USDZの渡し方=${own ? '自前URL' : '標準(blob)'} / 大きさの固定=${viewer.getAttribute('ar-scale')}${hostNote ? `（${hostNote}）` : ''} / ${navigator.userAgent}`;
   }
   viewer.addEventListener('load', () => { check(); setTimeout(check, 1500); setTimeout(check, 4000); });
   viewer.addEventListener('ar-status', check);
@@ -175,31 +212,35 @@ export function mountModeA(root) {
 
   // Quick Lookで撮った写真 → 表題欄つき
   $('#a-pick').addEventListener('click', () => $('#a-file').click());
-  $('#a-file').addEventListener('change', async (e) => {
-    const f = e.target.files[0];
+  $('#a-file').addEventListener('change', (e) => {
+    photos = [...e.target.files];
     e.target.value = '';
-    if (!f) return;
-    say('写真を読み込み中…');
-    try {
-      try { photo = await createImageBitmap(f, { imageOrientation: 'from-image' }); } catch { photo = await createImageBitmap(f); }
-      $('#a-make').disabled = false;
-      say(`写真を読み込みました（${photo.width}×${photo.height}px）。表題欄に記入して「作る」を押してください。`);
-    } catch (err) {
-      photo = null;
-      say(`写真を読み込めませんでした（${err.message || err}）。`, true);
-    }
+    $('#a-make').disabled = photos.length === 0;
+    say(photos.length ? `${photos.length}枚を選びました。表題欄に記入して「作る」を押してください。` : '');
   });
   $('#a-make').addEventListener('click', async () => {
-    if (!photo) return;
-    say('作っています…');
-    await new Promise((r) => setTimeout(r, 30));
-    try {
-      const c = renderRecordCanvas({ source: photo, overlay: null, model: model(), installHeightMm: state.installHeightMm, heightText: heightText() });
-      await preview.show(c, recordFileName(model(), new Date(), '_A'), photo.width);
-      say('');
-    } catch (err) {
-      say(`作れませんでした（${err.message || err}）。`, true);
+    if (!photos.length) return;
+    preview.clear();
+    const failed = [];
+    for (let i = 0; i < photos.length; i++) {
+      say(`作っています…（${i + 1}/${photos.length}）`);
+      await new Promise((r) => setTimeout(r, 30));
+      let bmp = null;
+      try {
+        try { bmp = await createImageBitmap(photos[i], { imageOrientation: 'from-image' }); } catch { bmp = await createImageBitmap(photos[i]); }
+        const c = renderRecordCanvas({
+          source: bmp, overlay: null, model: model(), installHeightMm: state.installHeightMm, heightText: heightText(),
+          clearance: clearanceText(clear.compute()),
+        });
+        const now = new Date();
+        await preview.add(c, recordFileName(model(), now, `_A${String(i + 1).padStart(2, '0')}`), bmp.width);
+      } catch (err) {
+        failed.push(`${photos[i].name}（${err.message || err}）`);
+      } finally {
+        bmp?.close?.();
+      }
     }
+    say(failed.length ? `作れなかった写真：${failed.join('、')}` : '', failed.length > 0);
   });
 
   registerUsdzHost().then((ok) => {
